@@ -1,0 +1,129 @@
+---
+title: "Use MCP CLIs with Agents"
+sidebarTitle: "Agents"
+description: "Give shell-capable agents reliable access to MCP tools through FastMCP's generic or generated CLIs."
+icon: "robot"
+---
+
+# Use MCP CLIs with Agents
+
+FastMCP supports two useful agent patterns: a **dynamic JSON bridge** for arbitrary MCP servers, and a **generated server-specific CLI** with a `SKILL.md` file.
+
+## Pattern 1: dynamic JSON bridge
+
+Use this when the agent should work with many servers or when tool schemas change often.
+
+### Discover tools
+
+```bash
+fastmcp list weather --json
+```
+
+The agent reads the returned tool definitions and JSON Schemas.
+
+### Invoke a tool
+
+```bash
+fastmcp call weather get_forecast city=Berlin days=3 --json
+```
+
+For structured inputs:
+
+```bash
+fastmcp call server.py create_item \
+  --input-json '{"name":"Widget","tags":["sale"]}' \
+  --json
+```
+
+### Why this works well for agents
+
+FastMCP handles the MCP-specific pieces:
+
+- transport resolution;
+- connection lifecycle;
+- OAuth for HTTP targets;
+- schema discovery;
+- basic type coercion;
+- structured JSON results.
+
+The agent only needs to reason about shell commands and JSON.
+
+## Pattern 2: generated CLI \+ `SKILL.md`
+
+Use this when the agent repeatedly operates one MCP server and you want stable, explicit command syntax.
+
+Generate the interface:
+
+```bash
+fastmcp generate-cli weather weather_cli.py
+```
+
+This creates the CLI and, by default, `SKILL.md`.
+
+The agent can then call a tool directly:
+
+```bash
+python weather_cli.py call-tool get_forecast \
+  --city Berlin \
+  --days 3
+```
+
+The generated skill gives the agent the exact command hierarchy and parameter names, so it does not need to repeatedly run discovery commands or guess how MCP schema fields map to shell flags.
+
+## Which pattern should an agent use?
+
+| Situation | Best choice |
+| --- | --- |
+| Many different MCP servers | `fastmcp list/call --json` |
+| Server schemas change frequently | `fastmcp list/call --json` |
+| One server is called repeatedly | generated CLI |
+| Human and agent share the same command interface | generated CLI |
+| You want exact flag documentation bundled with the tool | generated CLI \+ `SKILL.md` |
+| You need the newest live schema every time | generic `list/call` |
+
+## Recommended agent contract
+
+For a generated CLI, give the agent these operating rules:
+
+```text
+1. Read SKILL.md before using the CLI.
+2. Prefer the generated typed subcommands for known MCP tools.
+3. Use list-tools when you suspect the server changed.
+4. Treat non-zero exit codes as tool-call failures.
+5. Do not invent flags; use the skill or --help.
+6. Pass complex object parameters as JSON strings.
+7. Regenerate the CLI after MCP tool schema changes.
+```
+
+## Keep stdout machine-friendly when needed
+
+The generic FastMCP commands have explicit `--json` output, which is ideal for agent pipelines.
+
+The generated CLI is more human-oriented by default: it prints structured tool content through its generated result printer. If your automation requires a strict JSON-only contract, the generic `fastmcp call --json` path is the safer default, or edit the generated `_print_tool_result` helper to emit the exact format your agent expects.
+
+## Version-pin the runtime
+
+A generated CLI depends on FastMCP at runtime. For deterministic agent environments, pin the same version used when you generated and tested the CLI:
+
+```bash
+uv run --with "fastmcp==4.0.0b1" python weather_cli.py --help
+```
+
+For long-lived usage, put the dependency in the project's `pyproject.toml` and lock it.
+
+## Refresh strategy
+
+A useful lifecycle is:
+
+```bash
+# Inspect live server
+fastmcp list weather --json
+
+# Regenerate typed interface
+fastmcp generate-cli weather weather_cli.py -f
+
+# Smoke-test one known tool
+python weather_cli.py call-tool get_forecast --city Berlin
+```
+
+Regeneration updates the typed command layer and the agent skill together.

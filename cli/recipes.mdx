@@ -1,0 +1,185 @@
+---
+title: "CLI Recipes and Troubleshooting"
+sidebarTitle: "Recipes"
+description: "Copy common FastMCP v4 CLI workflows for remote, local, configured, and generated MCP clients."
+icon: "book-open"
+---
+
+# CLI Recipes and Troubleshooting
+
+Use these as copyable starting points for common MCP client workflows.
+
+## Remote MCP → dedicated CLI
+
+```bash
+fastmcp list https://example.com/mcp --json
+fastmcp generate-cli https://example.com/mcp example_cli.py
+python example_cli.py --help
+```
+
+If the remote server requires OAuth, FastMCP can initiate the flow when it connects.
+
+## Local Python MCP → dedicated CLI
+
+```bash
+fastmcp list server.py --input-schema
+fastmcp generate-cli server.py local_cli.py
+python local_cli.py call-tool --help
+```
+
+This is useful while developing an MCP server and its shell interface side by side.
+
+## Existing client config → generated CLI
+
+First discover configured servers:
+
+```bash
+fastmcp discover
+```
+
+Then use the server name directly:
+
+```bash
+fastmcp list weather
+fastmcp generate-cli weather weather_cli.py
+```
+
+If names collide across clients, qualify the source:
+
+```bash
+fastmcp generate-cli claude-code:weather weather_cli.py
+```
+
+## Agent discovers and calls dynamically
+
+```bash
+fastmcp list weather --json
+fastmcp call weather get_forecast city=Berlin --json
+```
+
+This avoids code generation and always consults the live MCP schema.
+
+## Regenerate after schema changes
+
+```bash
+fastmcp generate-cli weather weather_cli.py -f
+```
+
+Use this after adding, removing, renaming, or changing parameters on MCP tools.
+
+## Change the generated CLI's target
+
+Open the generated Python file and locate `CLIENT_SPEC`.
+
+For example, change a development endpoint:
+
+```python
+CLIENT_SPEC = "http://localhost:8000/mcp"
+```
+
+into a production endpoint:
+
+```python
+CLIENT_SPEC = "https://api.example.com/mcp"
+```
+
+Then test the live target:
+
+```bash
+python weather_cli.py list-tools
+```
+
+<Warning>
+  Changing `CLIENT_SPEC` does not regenerate the typed tool commands. If production exposes a different tool schema, regenerate the CLI against production instead.
+</Warning>
+
+## Complex parameter fails to parse
+
+Generated CLI parameters for objects, nested arrays, and complex unions are passed as JSON strings.
+
+Use valid JSON with double-quoted keys and string values:
+
+```bash
+python cli.py call-tool create_user \
+  --metadata '{"role":"admin","active":true}'
+```
+
+If shell quoting is getting in the way, inspect the command's expected schema first:
+
+```bash
+python cli.py call-tool create_user --help
+```
+
+## Wrong FastMCP version is running
+
+Check the executable in the active environment:
+
+```bash
+fastmcp version
+```
+
+For v4 prerelease examples in this guide, the FastMCP line should report `4.0.0b1`.
+
+With uv, also remember that the v4 prerelease requires an explicit matching `fastmcp-slim` constraint in a normal project dependency graph.
+
+## Tool name or arguments are wrong
+
+For the generic CLI:
+
+```bash
+fastmcp list weather --input-schema
+```
+
+For a generated CLI:
+
+```bash
+python weather_cli.py call-tool --help
+python weather_cli.py call-tool get_forecast --help
+```
+
+Do not guess parameter names. The generated flags come from the MCP tool's JSON Schema at generation time.
+
+## Server changed but generated CLI did not
+
+The generated CLI's typed tool subcommands are a snapshot of tool schemas at generation time. Regenerate:
+
+```bash
+fastmcp generate-cli weather weather_cli.py -f
+```
+
+The generic commands embedded in the generated file can still query live tools, resources, and prompts, which is useful for diagnosing drift.
+
+## Need strict JSON for automation
+
+Prefer the generic client commands:
+
+```bash
+fastmcp list weather --json
+fastmcp call weather get_forecast city=Berlin --json
+```
+
+The generated CLI is optimized around a natural shell interface and human-readable output. It is editable Python, so you can customize the generated result printer when your automation needs a specific stdout contract.
+
+## Minimal end-to-end checklist
+
+```bash
+# 1. Verify v4
+fastmcp version
+
+# 2. Confirm server resolution
+fastmcp list weather --json
+
+# 3. Test a real MCP tool
+fastmcp call weather get_forecast city=Berlin --json
+
+# 4. Generate the dedicated CLI + SKILL.md
+fastmcp generate-cli weather weather_cli.py
+
+# 5. Inspect generated interface
+python weather_cli.py call-tool get_forecast --help
+
+# 6. Call through generated client
+python weather_cli.py call-tool get_forecast --city Berlin
+```
+
+At that point you have both a universal FastMCP MCP client and a purpose-built CLI for the selected server.

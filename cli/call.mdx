@@ -1,0 +1,109 @@
+---
+title: "Inspect and Call MCP Tools"
+sidebarTitle: "List & Call"
+description: "Inspect tool schemas and invoke MCP tools with typed or JSON arguments from the FastMCP CLI."
+icon: "satellite-dish"
+---
+
+# Inspect and Call MCP Tools
+
+Before generating a dedicated CLI, inspect the MCP server and make a few direct calls. This confirms the target, authentication, schemas, and result shape.
+
+## List tools
+
+```bash
+fastmcp list weather
+```
+
+FastMCP prints tool names, signatures, parameter types, and descriptions.
+
+Show the full input schema when a tool has enums, nested objects, arrays, or other structured inputs:
+
+```bash
+fastmcp list weather --input-schema
+```
+
+For automation and agents, prefer JSON:
+
+```bash
+fastmcp list weather --json
+```
+
+The JSON form includes full schemas and is the cleanest discovery format for another program or LLM.
+
+## Include resources and prompts
+
+```bash
+fastmcp list weather --resources --prompts
+```
+
+By default, `list` focuses on tools.
+
+## Call a tool
+
+Use `key=value` arguments:
+
+```bash
+fastmcp call weather get_forecast city=Berlin days=3
+```
+
+FastMCP reads the tool schema and coerces strings to the expected types. For example, integer fields become integers and common boolean spellings such as `true`, `false`, `yes`, `no`, `1`, and `0` are parsed as booleans.
+
+## Pass complex input as JSON
+
+For nested objects or arrays, send one JSON object:
+
+```bash
+fastmcp call server.py create_item '{"name":"Widget","tags":["sale"],"metadata":{"color":"blue"}}'
+```
+
+Or provide a base object with `--input-json` and override individual values afterward:
+
+```bash
+fastmcp call server.py search \
+  --input-json '{"query":"hello","limit":5}' \
+  limit=10
+```
+
+## Get machine-readable results
+
+```bash
+fastmcp call weather get_forecast city=Berlin --json
+```
+
+Use `--json` in scripts and agents so the caller receives the raw MCP result structure rather than presentation-oriented terminal output.
+
+## Read resources
+
+When the target argument contains `://`, `fastmcp call` treats it as a resource URI:
+
+```bash
+fastmcp call server.py resource://docs/readme
+fastmcp call server.py file:///tmp/example.txt --json
+```
+
+## Get prompts
+
+Use `--prompt` to treat the target as an MCP prompt name:
+
+```bash
+fastmcp call server.py summarize --prompt topic=weather
+```
+
+## Direct CLI or generated CLI?
+
+Use the generic commands when:
+
+- the server changes frequently;
+- you need a universal MCP debugging tool;
+- an agent can consume JSON schemas and construct calls dynamically;
+- you do not want to regenerate code when tool schemas change.
+
+Generate a dedicated CLI when:
+
+- humans should get native `--help` and typed flags;
+- an agent should have predictable shell syntax;
+- you want each MCP tool exposed as a stable subcommand;
+- you want a generated `SKILL.md` describing exact invocations.
+
+Continue to [Generate a typed CLI](/cli/generate).

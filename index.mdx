@@ -1,20 +1,84 @@
 ---
-title: "Introduction"
-description: "Welcome to your project"
+title: "FastMCP v4 CLI Guide"
+description: "Use FastMCP v4 to inspect MCP servers, call tools, and generate dedicated typed CLIs."
+sidebarTitle: "Overview"
 ---
 
-Write a short description of your product here. What it does, who it's for, and what they can accomplish with it.
+# FastMCP v4 CLI Guide
 
-<Tip>
-  Ready to make this your own? Start by editing this page. Update your `docs.json` file to customize your site. Then fill out the [Quickstart](/quickstart) page.
-</Tip>
+Use FastMCP v4 as a command-line MCP client, then turn any MCP server into a purpose-built CLI with typed commands.
 
-<Card title="Quickstart" icon="rocket" href="/quickstart">
-  This card links to the quickstart page in your project.
-</Card>
-<Card title="Components" icon="puzzle-piece" href="https://mintlify.com/docs/components">
-  Add cards, callouts, steps, tabs, and more to design and structure your pages.
-</Card>
-<Card title="Settings" icon="gear" href="https://mintlify.com/docs/organize/settings">
-  Set your site name, branding, and navigation in the `docs.json` file.
-</Card>
+<Warning>
+  FastMCP 4 is currently a prerelease. This guide targets `fastmcp==4.0.0b1` and the current v4 CLI behavior.
+</Warning>
+
+## What this guide is for
+
+This guide is intentionally narrow. It covers the workflow for people and shell-capable agents that need to **consume existing MCP servers**, not author new ones:
+
+1. Install and pin FastMCP v4.
+2. Point the CLI at an MCP server.
+3. Inspect the server's tools and schemas.
+4. Call tools directly from the shell.
+5. Generate a dedicated typed Python CLI for that server.
+6. Give the generated CLI and its `SKILL.md` to an agent.
+
+## Two ways to call MCP tools
+
+### Generic FastMCP client commands
+
+Use these when you want one universal command for arbitrary servers:
+
+```bash
+fastmcp list weather --json
+fastmcp call weather get_forecast city=Berlin --json
+```
+
+`fastmcp list` discovers the server's capabilities at runtime. `fastmcp call` fetches the tool schema and coerces command-line values to the expected MCP input types.
+
+### Generated server-specific CLI
+
+Use `generate-cli` when you want a stable shell interface for one server:
+
+```bash
+fastmcp generate-cli weather weather_cli.py
+python weather_cli.py call-tool get_forecast --city Berlin --days 3
+```
+
+The generated CLI exposes each MCP tool as a real typed subcommand with flags, help text, and completion-friendly structure. It remains an MCP **client**: it connects to the target server whenever you invoke it.
+
+## Recommended path
+
+<CardGroup cols={2}>
+  <Card title="1. Install v4" icon="download" href="/quickstart">
+    Pin the v4 prerelease correctly with pip or uv and verify the installed versions.
+  </Card>
+
+  <Card title="2. Connect to a server" icon="plug" href="/cli/connect">
+    Use URLs, local Python files, MCP config files, stdio commands, or configured server names.
+  </Card>
+
+  <Card title="3. Call tools" icon="terminal" href="/cli/call">
+    Inspect schemas, pass typed arguments, use JSON input, and get machine-readable results.
+  </Card>
+
+  <Card title="4. Generate a CLI" icon="wand-magic-sparkles" href="/cli/generate">
+    Scaffold a dedicated typed CLI and agent skill from the server's current tool schemas.
+  </Card>
+
+  <Card title="5. Use it from an agent" icon="robot" href="/cli/agents">
+    Choose between the generic JSON bridge and the generated `SKILL.md` workflow.
+  </Card>
+
+  <Card title="6. Recipes" icon="book-open" href="/cli/recipes">
+    Copy practical patterns for remote, local, configured, and automation-oriented MCP usage.
+  </Card>
+</CardGroup>
+
+## Mental model
+
+FastMCP does not compile an MCP server into a standalone executable. `generate-cli` generates a **Python client wrapper** around a resolved MCP transport.
+
+The generated file contains a `CLIENT_SPEC` that tells `fastmcp.Client` how to reach the MCP server. You can edit that value later to point the same CLI at a different environment, such as moving from a development URL to production.
+
+The generated tool commands reflect the schemas that existed when the CLI was generated. Generic commands such as `list-tools`, `list-resources`, `read-resource`, `list-prompts`, and `get-prompt` query the live server each time.

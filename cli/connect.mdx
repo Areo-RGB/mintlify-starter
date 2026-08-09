@@ -1,0 +1,111 @@
+---
+title: "Connect to MCP Servers"
+sidebarTitle: "Connect"
+description: "Resolve MCP servers by URL, local file, config, stdio command, or configured name."
+icon: "plug"
+---
+
+# Connect to MCP Servers
+
+Most FastMCP CLI commands take a **server target**. The target tells FastMCP how to construct an MCP client transport.
+
+## Remote HTTP server
+
+```bash
+fastmcp list http://localhost:8000/mcp
+fastmcp call http://localhost:8000/mcp get_forecast city=Berlin
+```
+
+For URL targets, FastMCP uses Streamable HTTP by default.
+
+If the server only supports the older SSE transport:
+
+```bash
+fastmcp list http://localhost:8000 --transport sse
+```
+
+## Local Python server
+
+FastMCP can load a local Python file directly:
+
+```bash
+fastmcp list server.py
+fastmcp call server.py greet name=World
+```
+
+It looks for a server instance named `mcp`, `server`, or `app`. When necessary, address a specific object explicitly:
+
+```bash
+fastmcp run server.py:my_custom_server
+```
+
+## MCP config file
+
+FastMCP understands its own `fastmcp.json` format and standard MCP configuration files containing an `mcpServers` object.
+
+```bash
+fastmcp list mcp-config.json
+fastmcp run fastmcp.json
+```
+
+This is useful when a transport needs a command, arguments, environment variables, or working-directory configuration that you do not want to repeat on every shell invocation.
+
+## Stdio command
+
+Connect directly to an MCP process that speaks over stdin/stdout:
+
+```bash
+fastmcp list --command 'npx -y @modelcontextprotocol/server-github'
+```
+
+Use this form when the MCP server is launched as a local command rather than reached at an HTTP URL.
+
+## Configured server name
+
+If an MCP server already exists in a supported local client configuration, FastMCP can resolve it by name:
+
+```bash
+fastmcp discover
+fastmcp list weather
+fastmcp call weather get_forecast city=Berlin
+```
+
+FastMCP currently discovers server definitions from Claude Desktop, Claude Code, Cursor, Gemini CLI, Goose, and a project-level `./mcp.json`.
+
+If the same name exists in more than one source, qualify it:
+
+```bash
+fastmcp list claude-code:weather
+fastmcp list cursor:weather
+```
+
+## Authentication
+
+For HTTP targets, OAuth is enabled by default. A server that requires authentication can trigger the interactive OAuth flow automatically.
+
+Disable auth for a local unauthenticated server:
+
+```bash
+fastmcp list http://localhost:8000/mcp --auth none
+```
+
+Or provide a bearer token value:
+
+```bash
+fastmcp list https://example.com/mcp --auth "your-token"
+```
+
+FastMCP adds the `Bearer` prefix when constructing the authorization header.
+
+## Which target should you generate from?
+
+For `generate-cli`, prefer a target that represents the environment the CLI should keep calling:
+
+- **Production URL** for a CLI intended to call a hosted MCP service.
+- **Configured server name** when you want to reuse an existing local MCP configuration.
+- **Local Python file** while developing the server and CLI together.
+- **Config/stdio transport** when the server is a locally launched process.
+
+The generated Python file stores the resolved connection in `CLIENT_SPEC`, which you can edit later.
+
+Next, [inspect and call MCP tools](/cli/call).

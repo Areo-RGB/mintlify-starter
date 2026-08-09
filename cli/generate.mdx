@@ -1,0 +1,149 @@
+---
+title: "Generate a Typed MCP CLI"
+sidebarTitle: "Generate CLI"
+description: "Use fastmcp generate-cli to scaffold a typed Python command-line client from an MCP server."
+icon: "wand-magic-sparkles"
+---
+
+# Generate a Typed MCP CLI
+
+`fastmcp generate-cli` connects to an MCP server, reads its tool schemas, and writes a Python CLI where each MCP tool becomes a typed subcommand.
+
+## Generate from a configured server
+
+```bash
+fastmcp generate-cli weather weather_cli.py
+```
+
+If you omit the output path, FastMCP writes `cli.py`:
+
+```bash
+fastmcp generate-cli weather
+```
+
+Overwrite an existing file with `-f`:
+
+```bash
+fastmcp generate-cli weather weather_cli.py -f
+```
+
+## Generate from a URL
+
+```bash
+fastmcp generate-cli http://localhost:8000/mcp weather_cli.py
+```
+
+## Generate from a local server
+
+```bash
+fastmcp generate-cli server.py local_cli.py
+```
+
+## What gets generated
+
+The output is a normal Python file that uses `fastmcp.Client` to connect to the MCP server on each invocation.
+
+A generated CLI has this shape:
+
+```text
+weather-cli
+├── call-tool
+│   ├── get_forecast
+│   └── search_city
+├── list-tools
+├── list-resources
+├── read-resource
+├── list-prompts
+└── get-prompt
+```
+
+Inspect it like any other CLI:
+
+```bash
+python weather_cli.py --help
+python weather_cli.py call-tool --help
+python weather_cli.py call-tool get_forecast --help
+```
+
+Then call the MCP tool through the generated command:
+
+```bash
+python weather_cli.py call-tool get_forecast --city Berlin --days 3
+```
+
+## Schema-to-flag mapping
+
+FastMCP converts MCP JSON Schema into Cyclopts command parameters.
+
+| MCP schema | Generated CLI behavior |
+| --- | --- |
+| `string` | `str` flag |
+| `integer` | `int` flag |
+| `number` | `float` flag |
+| `boolean` | `bool` flag |
+| required property | required CLI parameter |
+| optional property with default | optional flag with the same default |
+| array of simple values | repeatable typed flag |
+| object / nested array / complex union | JSON string argument |
+
+Example array input:
+
+```bash
+python cli.py call-tool tag_items \
+  --tags python \
+  --tags fastmcp \
+  --tags mcp
+```
+
+Example complex object input:
+
+```bash
+python cli.py call-tool create_user \
+  --name John \
+  --metadata '{"role":"admin","dept":"engineering"}'
+```
+
+The generated `--help` includes the schema for complex parameters so callers can see the expected JSON structure.
+
+## `CLIENT_SPEC`: where the generated CLI connects
+
+Near the top of the generated file, FastMCP writes a `CLIENT_SPEC` value representing the resolved target.
+
+Conceptually:
+
+```python
+CLIENT_SPEC = "https://example.com/mcp"
+```
+
+or, for a local stdio-backed target, a `StdioTransport(...)` value.
+
+This is the main setting to edit when you want to keep the generated command surface but redirect it to another deployment.
+
+## The generated CLI is not a bundled server
+
+The output is a client wrapper, not a compiled copy of the MCP server. The target MCP server still needs to be available when the command runs.
+
+The generated file also imports FastMCP at runtime. If it is outside a project that already has FastMCP installed, you can execute it with uv:
+
+```bash
+uv run --with "fastmcp==4.0.0b1" python weather_cli.py \
+  call-tool get_forecast --city Berlin
+```
+
+## Generated tool commands vs live server state
+
+The per-tool subcommands are generated from the schemas FastMCP sees at generation time. If the server adds, removes, or changes tools, regenerate the CLI to keep those typed commands synchronized.
+
+The generic commands embedded in the script — such as `list-tools`, `list-resources`, `read-resource`, `list-prompts`, and `get-prompt` — query the live MCP server when invoked.
+
+## Agent skill generation
+
+By default, `generate-cli` also writes a `SKILL.md` next to the CLI. It describes the generated commands, exact tool invocation syntax, parameters, types, and descriptions so a shell-capable agent can use the CLI without first probing every `--help` screen.
+
+Skip the skill only when you do not need it:
+
+```bash
+fastmcp generate-cli weather weather_cli.py --no-skill
+```
+
+For agent usage patterns, continue to [Use generated MCP CLIs with agents](/cli/agents).
