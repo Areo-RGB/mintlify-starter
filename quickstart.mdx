@@ -1,47 +1,81 @@
 ---
-title: "Quickstart"
-description: "Begin with a guide on the fastest path to a successful outcome"
+title: "Install FastMCP v4"
+description: "Install and pin the FastMCP 4 prerelease correctly with pip or uv."
+sidebarTitle: "Install v4"
 ---
 
-Describe how someone begins using your product. What is the first thing they need to do? Are there any prerequisites?
+# Install FastMCP v4
 
-A quickstart should take someone from zero to using your product. They'll get a quick win and a sense of what they can accomplish.
+Install the v4 prerelease, verify it, and make sure the `fastmcp` CLI resolves to the version you expect.
 
-## Prerequisites
+<Warning>
+  FastMCP 4 is currently prerelease software. Pin an exact version for reproducible CLI generation. The examples below use `4.0.0b1`.
+</Warning>
 
-Before you begin, you must have:
+## With pip
 
-- Requirement one (for example, Node.js 18+, a free account, an API key)
-- Requirement two (for example, a compatible device, a compatible browser, a compatible operating system)
+```bash
+python -m pip install "fastmcp==4.0.0b1"
+```
 
-## Get started
+Then verify:
 
-<Steps>
-  <Step title="Install">
-    Describe how to install your product or sign up.
+```bash
+fastmcp version
+```
 
-    ```bash
-    npm install your-package
-    ```
-  </Step>
-  <Step title="Configure">
-    Describe any setup or configuration needed before first use.
+You should see FastMCP 4 in the output, together with the installed MCP SDK and Python versions.
 
-    ```bash
-    your-cli init
-    ```
-  </Step>
-  <Step title="Run it">
-    Show the first thing a user does to see it working.
+## With uv
 
-    ```bash
-    your-cli start
-    ```
-  </Step>
-</Steps>
+FastMCP's `fastmcp` distribution depends on `fastmcp-slim` at the same prerelease version. uv only allows prereleases for packages you explicitly name, so constrain both without opening the rest of your dependency graph to prereleases.
 
-<Tip>
-  Give people a way to get help. This could be a link to a support page, a chat with a customer support agent, or a forum for your product.
+```toml
+[project]
+dependencies = ["fastmcp==4.0.0b1"]
 
-  Example: Need help? Reach out to us at [support@yourcompany.com](mailto:support@yourcompany.com).
-</Tip>
+[tool.uv]
+constraint-dependencies = ["fastmcp-slim==4.0.0b1"]
+```
+
+Then sync normally:
+
+```bash
+uv lock
+uv sync
+uv run fastmcp version
+```
+
+<Note>
+  Avoid a broad `--prerelease allow` when an exact FastMCP v4 beta is all you need. The explicit constraint keeps unrelated dependencies on stable releases.
+</Note>
+
+## Fast one-off execution
+
+For generated CLIs that live outside a project with FastMCP installed, run them through uv with FastMCP supplied as an ephemeral dependency:
+
+```bash
+uv run --with "fastmcp==4.0.0b1" python cli.py --help
+```
+
+For a reproducible project, prefer declaring the dependency in `pyproject.toml` instead.
+
+## Confirm the client commands
+
+```bash
+fastmcp --help
+```
+
+The CLI workflow in this guide uses these commands:
+
+| Command | Purpose |
+| --- | --- |
+| `fastmcp discover` | Find MCP servers already configured in supported local clients/editors |
+| `fastmcp list` | Inspect tools, schemas, resources, and prompts |
+| `fastmcp call` | Invoke a tool, read a resource, or render a prompt |
+| `fastmcp generate-cli` | Create a server-specific typed Python CLI and agent skill |
+| `fastmcp version` | Verify the active installation |
+
+## Next step
+
+Continue to [Connect to MCP servers](/cli/connect) to choose a target by URL, local file, config, stdio command, or configured name.
